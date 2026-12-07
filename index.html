@@ -79,7 +79,6 @@
       padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;
     }
 
-    /* 검색 & 필터 입력 바 */
     .search-bar-wrap {
       display: flex; gap: 6px; margin-bottom: 10px;
     }
@@ -93,7 +92,6 @@
       background: #fff; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
     }
 
-    /* 공장별 모아보기 내부 서브 필터 바 */
     .sub-filter-bar {
       background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 9px;
       padding: 10px; margin-bottom: 12px;
@@ -208,6 +206,13 @@
     }
     .btn-edit-unit:hover { background: #f1f5f9; border-color: #475569; }
 
+    .btn-delete-item {
+      background: #fff; border: 1px solid #fca5a5; color: #dc2626;
+      padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-delete-item:hover { background: #fef2f2; border-color: #dc2626; }
+
     .btn-split {
       width: 100%; background: var(--primary); color: #fff; border: none;
       padding: 11px; border-radius: 8px; font-size: 14px; font-weight: 700;
@@ -275,8 +280,9 @@
     .modal h2 { margin: 0 0 14px 0; font-size: 18px; }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: #334155; }
-    .form-group input {
+    .form-group input, .form-group select {
       width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 15px;
+      background: #fff;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .preset-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 6px; }
@@ -340,7 +346,6 @@
         <span>1. 리벳 반제품 발주 현황</span>
         <span id="parentCount" style="color:var(--primary); font-size:13px;">0건</span>
       </div>
-      <!-- 왼쪽 발주 목록 빠른 검색 바 -->
       <div class="search-bar-wrap">
         <input type="text" id="parentSearchInput" class="search-input" placeholder="🔍 재질·머리모양·규격 검색 (예: 스텐, 6*35, 유두렌지)" oninput="renderParents()" />
         <button type="button" class="btn-clear-search" onclick="document.getElementById('parentSearchInput').value=''; renderParents();">초기화</button>
@@ -357,10 +362,11 @@
   </div>
 </div>
 
-<!-- 모달 1: 리벳 발주 등록 (중량/갯수 선택 전환 지원) -->
+<!-- 모달 1: 리벳 발주 등록 / 전체 수정 겸용 -->
 <div class="modal-backdrop" id="parentModal">
   <div class="modal">
-    <h2>리벳 반제품 발주 등록</h2>
+    <h2 id="parentModalTitle">리벳 반제품 발주 등록</h2>
+    <input type="hidden" id="editParentId" value="" />
     <div class="form-group">
       <label>발주일</label>
       <input type="date" id="pDate" />
@@ -405,7 +411,6 @@
     </div>
     <div id="pThreadTypeBanner" style="margin-bottom:10px; display:none;"></div>
 
-    <!-- 발주 입력 기준 선택: 중량(kg) vs 갯수(개) -->
     <div class="form-group">
       <label>발주 기준 선택 (중량 입력 또는 갯수 입력)</label>
       <div class="preset-grid-2" id="orderModePresets">
@@ -433,7 +438,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal('parentModal')">취소</button>
-      <button class="btn-submit" onclick="submitParent()">발주 등록하기</button>
+      <button class="btn-submit" id="parentSubmitBtn" onclick="submitParent()">발주 등록하기</button>
     </div>
   </div>
 </div>
@@ -527,6 +532,69 @@
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal('routeModal')">취소</button>
       <button class="btn-submit" onclick="submitRouteChange()">변경 내용 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 모달 2-3: [신규] 개별 공장 작업 전체 수정 -->
+<div class="modal-backdrop" id="editWorkModal">
+  <div class="modal">
+    <h2>✏️ 공장 작업 내역 전체 수정</h2>
+    <div id="ewOriginInfo" class="calc-box" style="background:#fffbeb; border-color:#fcd34d;"></div>
+    <input type="hidden" id="ewWorkId" />
+    <input type="hidden" id="ewParentUnitW" />
+
+    <div class="form-group">
+      <label>1. 작업 공장 선택</label>
+      <div class="preset-grid-3" id="ewFactoryPresets">
+        <button type="button" class="preset-btn" onclick="selectBtn('ewFactoryPresets', 'ewFactory', '화신금속', this)">화신금속</button>
+        <button type="button" class="preset-btn" onclick="selectBtn('ewFactoryPresets', 'ewFactory', '대성테크', this)">대성테크</button>
+        <button type="button" class="preset-btn" onclick="selectBtn('ewFactoryPresets', 'ewFactory', '하늘테크', this)">하늘테크</button>
+      </div>
+      <input type="hidden" id="ewFactory" />
+    </div>
+
+    <div class="form-group">
+      <label>2. 공정 선택</label>
+      <div class="preset-grid-4" id="ewProcPresets">
+        <button type="button" class="preset-btn" onclick="selectEwProc('리벳', this)">리벳</button>
+        <button type="button" class="preset-btn" onclick="selectEwProc('SP/W', this)">SP/W</button>
+        <button type="button" class="preset-btn" onclick="selectEwProc('S/W', this)">S/W</button>
+        <button type="button" class="preset-btn" onclick="selectEwProc('로링', this)">로링</button>
+      </div>
+      <input type="text" id="ewProc" oninput="recalcEditWorkPreview()" />
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>순수 리벳 투입중량 (kg)</label>
+        <input type="number" step="0.1" id="ewInputKg" oninput="recalcEditWorkPreview()" />
+      </div>
+      <div class="form-group">
+        <label>적용단중 (g)</label>
+        <input type="number" step="0.0001" id="ewUnitW" oninput="recalcEditWorkPreview()" />
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>진행 상태</label>
+        <select id="ewDone" onchange="toggleEwDoneBox()">
+          <option value="false">🏭 공장 작업중</option>
+          <option value="true">🏢 창고 입고완료</option>
+        </select>
+      </div>
+      <div class="form-group" id="ewActualKgWrap" style="display:none;">
+        <label>창고 입고 실중량 (kg)</label>
+        <input type="number" step="0.1" id="ewActualKg" />
+      </div>
+    </div>
+
+    <div id="ewPreviewBox" class="calc-box" style="background:#eff6ff; border-color:#93c5fd;"></div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('editWorkModal')">취소</button>
+      <button class="btn-submit" onclick="submitEditWorkAll()">수정 내용 저장</button>
     </div>
   </div>
 </div>
@@ -682,14 +750,7 @@
   };
 
   const SCM_DANSEUKI_MIN_LEN = {
-    '2': 25,
-    '2.5': 25,
-    '3': 25,
-    '4': 30,
-    '5': 30,
-    '6': 35,
-    '8': 40,
-    '10': 45
+    '2': 25, '2.5': 25, '3': 25, '4': 30, '5': 30, '6': 35, '8': 40, '10': 45
   };
 
   const DEFAULT_WASHER = {
@@ -714,7 +775,7 @@
   let selectedParentId = null;
   let currentFilter = 'all';
   let selectedFactoryFilter = null;
-  let factoryStatusFilter = 'working'; // 공장별 보기 시 기본값: 'working' (작업중만 먼저 보기), 'all', 'done'
+  let factoryStatusFilter = 'working';
   let factorySearchText = '';
   let currentDeductMax = 0;
 
@@ -963,7 +1024,7 @@
   function setFactoryView(factoryName, btn) {
     selectedFactoryFilter = factoryName;
     currentFilter = 'factory';
-    factoryStatusFilter = 'working'; // 공장 버튼 클릭 시 '현재 작업중' 물량부터 깔끔하게 보여줌
+    factoryStatusFilter = 'working';
     factorySearchText = '';
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
@@ -1121,6 +1182,8 @@
       actionBtns += `<button class="act-btn btn-deduct" onclick="openDeductModal('${w.id}')">📤 창고 출고 / 차감</button>`;
     }
     actionBtns += `<button class="btn-edit-unit" onclick="openEditUnitModal('work', '${w.id}')">✎ 단중수정</button>`;
+    actionBtns += `<button class="btn-edit-unit" onclick="openEditWorkModal('${w.id}')">✏️ 전체수정</button>`;
+    actionBtns += `<button class="btn-delete-item" onclick="deleteWorkItem('${w.id}')">🗑 삭제</button>`;
 
     const cardStateClass = isExhausted ? 'exhausted' : (w.done ? 'done' : 'working-state');
     const statusBadgeText = w.done ? '🏢 현화스너 창고 입고완료' : '🏭 공장 작업중';
@@ -1165,13 +1228,11 @@
       const workingQty = workingList.reduce((s, w) => s + Number(w.qty || 0), 0);
       const doneStockKg = doneStockList.reduce((s, w) => s + Math.max(0, w.actualKg - w.usedKg), 0);
 
-      // 상태 필터 적용 ('working': 작업중만 / 'done': 창고 보유재고만 / 'all': 전체)
       let displayList = [];
       if (factoryStatusFilter === 'working') displayList = workingList;
       else if (factoryStatusFilter === 'done') displayList = doneStockList;
       else displayList = [...workingList, ...doneStockList, ...exhaustedList];
 
-      // 품목·규격·공정 키워드 필터 적용
       const q = factorySearchText.trim().toLowerCase();
       if (q) {
         displayList = displayList.filter(w => {
@@ -1258,7 +1319,10 @@
       <div class="detail-header">
         <div class="detail-top-row">
           <h3>${p.mat} ${p.head} <span class="p-spec">${p.spec}</span> ${threadTag}</h3>
-          <button class="btn-edit-unit" onclick="openEditUnitModal('parent', '${p.id}')">✎ 팝업 수정</button>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn-edit-unit" onclick="openEditParentModal('${p.id}')">✏️ 발주 전체수정</button>
+            <button class="btn-delete-item" onclick="deleteParentItem('${p.id}')">🗑 발주 삭제</button>
+          </div>
         </div>
         <div class="detail-sub">
           총 리벳발주: <b>${p.totalKg.toLocaleString()}kg</b> (약 ${totalQty.toLocaleString()}개)<br>
@@ -1338,10 +1402,9 @@
     }
   }
 
-  // [새 기능] 발주 입력 방식 전환 (중량 kg 기준 <-> 갯수 개 기준)
   function setOrderMode(mode, btn) {
     document.querySelectorAll('#orderModePresets .preset-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    if (btn) btn.classList.add('active');
     document.getElementById('pOrderMode').value = mode;
 
     const kgInput = document.getElementById('pKg');
@@ -1363,7 +1426,6 @@
       qtyInput.style.fontWeight = '700';
       qtyInput.style.color = '#1e40af';
       qtyInput.placeholder = '자동 계산';
-      kgInput.focus();
     } else {
       kgLabel.textContent = '환산 발주 중량 (kg) — 자동 계산';
       qtyLabel.textContent = '총 발주 수량 (개) — 직접 입력';
@@ -1378,7 +1440,6 @@
       kgInput.style.fontWeight = '700';
       kgInput.style.color = '#1e40af';
       kgInput.placeholder = '자동 계산';
-      qtyInput.focus();
     }
     recalcParentAmount();
   }
@@ -1441,6 +1502,10 @@
   }
 
   function openParentModal() {
+    document.getElementById('editParentId').value = '';
+    document.getElementById('parentModalTitle').textContent = '리벳 반제품 발주 등록';
+    document.getElementById('parentSubmitBtn').textContent = '발주 등록하기';
+    document.getElementById('pDate').value = new Date().toISOString().split('T')[0];
     document.getElementById('pSpec').value = '';
     document.getElementById('pKg').value = '';
     document.getElementById('pUnitW').value = '';
@@ -1452,7 +1517,57 @@
     document.getElementById('parentModal').classList.add('open');
   }
 
+  // [추가] 발주 전체 수정 모달 열기
+  function openEditParentModal(parentId) {
+    const p = allParents.find(item => item.id === parentId);
+    if (!p) return;
+
+    document.getElementById('editParentId').value = p.id;
+    document.getElementById('parentModalTitle').textContent = '✏️ 리벳 발주 전체 수정';
+    document.getElementById('parentSubmitBtn').textContent = '발주 수정 내용 저장';
+
+    document.getElementById('pDate').value = shortDate(p.date);
+    document.getElementById('pMat').value = p.mat;
+    document.querySelectorAll('#matPresets .preset-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === p.mat);
+    });
+
+    document.getElementById('pHead').value = p.head;
+    document.querySelectorAll('#headPresets .preset-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === p.head);
+    });
+
+    document.getElementById('pSpec').value = p.spec;
+    document.getElementById('pUnitW').value = p.unitWeight;
+    document.getElementById('pKg').value = p.totalKg;
+    document.getElementById('pQtyInput').value = p.totalQty || (p.unitWeight > 0 ? Math.round((p.totalKg * 1000) / p.unitWeight) : 0);
+    document.getElementById('pNote').value = p.note || '';
+
+    setOrderMode('KG', document.querySelector('#orderModePresets .preset-btn'));
+    document.getElementById('parentModal').classList.add('open');
+  }
+
+  // [추가] 발주 전체 삭제
+  async function deleteParentItem(parentId) {
+    const p = allParents.find(item => item.id === parentId);
+    if (!p) return;
+    if (!confirm(`[${p.mat} ${p.head} ${p.spec}] 발주 건과 연결된 공장 작업 내역을 모두 삭제할까요?`)) return;
+
+    showLoading('발주 삭제 중...');
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'deleteParent', parentId })
+      });
+      if (selectedParentId === parentId) selectedParentId = null;
+      await loadData();
+    } finally {
+      hideLoading();
+    }
+  }
+
   async function submitParent() {
+    const editId = document.getElementById('editParentId').value;
     const date = document.getElementById('pDate').value;
     const mat = document.getElementById('pMat').value.trim();
     const head = document.getElementById('pHead').value.trim();
@@ -1476,15 +1591,19 @@
     }
 
     closeModal('parentModal');
-    showLoading('발주 등록 중...');
+    showLoading(editId ? '발주 수정 저장 중...' : '발주 등록 중...');
     try {
+      const payload = editId
+        ? { action: 'updateParentAll', parentId: editId, date, mat, head, spec, unitWeight, totalKg, totalQty, note }
+        : { action: 'addParent', date, mat, head, spec, unitWeight, totalKg, totalQty, note };
+
       const res = await fetch(API_URL, {
         method: 'POST',
-        body: JSON.stringify({ action: 'addParent', date, mat, head, spec, unitWeight, totalKg, totalQty, note })
+        body: JSON.stringify(payload)
       });
       const json = await res.json();
       if (json.status === 'success') {
-        selectedParentId = json.id;
+        if (!editId && json.id) selectedParentId = json.id;
         selectedFactoryFilter = null;
         await loadData();
       }
@@ -1567,6 +1686,124 @@
       });
       await loadData();
     } finally { hideLoading(); }
+  }
+
+  // [추가] 개별 공장 작업 전체 수정 모달
+  function openEditWorkModal(workId) {
+    const w = allWorks.find(item => item.id === workId);
+    const p = allParents.find(item => item.id === w.parentId);
+    if (!w || !p) return;
+
+    document.getElementById('ewWorkId').value = w.id;
+    document.getElementById('ewParentUnitW').value = p.unitWeight || w.unitWeight;
+    document.getElementById('ewOriginInfo').innerHTML =
+      `<b>품목:</b> ${p.mat} ${p.head} (${p.spec}) | 리벳 단품단중: <b>${p.unitWeight}g</b>`;
+
+    document.getElementById('ewFactory').value = w.factory;
+    document.querySelectorAll('#ewFactoryPresets .preset-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === w.factory);
+    });
+
+    document.getElementById('ewProc').value = w.process;
+    document.querySelectorAll('#ewProcPresets .preset-btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === w.process);
+    });
+
+    document.getElementById('ewInputKg').value = w.inputKg;
+    document.getElementById('ewUnitW').value = w.unitWeight;
+    document.getElementById('ewDone').value = String(w.done);
+    document.getElementById('ewActualKg').value = w.actualKg || 0;
+
+    toggleEwDoneBox();
+    recalcEditWorkPreview();
+    document.getElementById('editWorkModal').classList.add('open');
+  }
+
+  function selectEwProc(proc, btn) {
+    document.querySelectorAll('#ewProcPresets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('ewProc').value = proc;
+    const workId = document.getElementById('ewWorkId').value;
+    const w = allWorks.find(item => item.id === workId);
+    const p = w ? allParents.find(item => item.id === w.parentId) : null;
+    if (p) {
+      document.getElementById('ewUnitW').value = calcProcUnitWeight(p, proc);
+    }
+    recalcEditWorkPreview();
+  }
+
+  function toggleEwDoneBox() {
+    const isDone = document.getElementById('ewDone').value === 'true';
+    document.getElementById('ewActualKgWrap').style.display = isDone ? 'block' : 'none';
+  }
+
+  function recalcEditWorkPreview() {
+    const pUnitW = Number(document.getElementById('ewParentUnitW').value) || 0;
+    const inKg = Number(document.getElementById('ewInputKg').value) || 0;
+    const unitW = Number(document.getElementById('ewUnitW').value) || pUnitW;
+    const qty = pUnitW > 0 ? Math.round((inKg * 1000) / pUnitW) : 0;
+    const afterKg = Math.round((qty * unitW / 1000) * 10) / 10;
+
+    document.getElementById('ewPreviewBox').innerHTML =
+      `• 환산 순수 리벳 수량: <b>${qty.toLocaleString()}개</b><br>` +
+      `• 공정 적용 예상중량: <b>${afterKg} kg</b>`;
+  }
+
+  async function submitEditWorkAll() {
+    const workId = document.getElementById('ewWorkId').value;
+    const factory = document.getElementById('ewFactory').value;
+    const process = document.getElementById('ewProc').value.trim();
+    const inputKg = Number(document.getElementById('ewInputKg').value);
+    const unitWeight = Number(document.getElementById('ewUnitW').value);
+    const pUnitW = Number(document.getElementById('ewParentUnitW').value) || unitWeight;
+    const done = document.getElementById('ewDone').value === 'true';
+    const actualKg = Number(document.getElementById('ewActualKg').value) || 0;
+
+    if (!process || !inputKg || inputKg <= 0) {
+      alert('공정과 투입중량을 올바르게 입력해 주세요.');
+      return;
+    }
+
+    const qty = pUnitW > 0 ? Math.round((inputKg * 1000) / pUnitW) : 0;
+    closeModal('editWorkModal');
+    showLoading('공장 작업 수정 저장 중...');
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'updateWorkAll',
+          workId,
+          factory,
+          process,
+          unitWeight,
+          inputKg,
+          qty,
+          done,
+          actualKg
+        })
+      });
+      await loadData();
+    } finally {
+      hideLoading();
+    }
+  }
+
+  // [추가] 개별 공장 작업 삭제
+  async function deleteWorkItem(workId) {
+    const w = allWorks.find(item => item.id === workId);
+    if (!w) return;
+    if (!confirm(`[${w.factory} · ${w.process} ${w.inputKg}kg] 작업 내역을 삭제할까요?\n(삭제 시 해당 중량만큼 미배분 리벳잔량으로 되돌아갑니다)`)) return;
+
+    showLoading('작업 내역 삭제 중...');
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'deleteWork', workId })
+      });
+      await loadData();
+    } finally {
+      hideLoading();
+    }
   }
 
   function openRouteModal(workId) {
